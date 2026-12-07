@@ -42,31 +42,16 @@ would need an `ADDED … (existing)` kind a person approves at sign-off.
 **Done:** the report, with those in place, read over three real runs
 before any gate on it is proposed.
 
-### B39 — model routing: decide by use, effort with it
+### B39 — the spec-writer on `haiku`
 
-Overrides, version pins and effort take about 1,200 lines with fixtures, next to
-agent frontmatter that already names each tier, and neither real run re-routed
-an agent. `max_opus_calls` is the part with a demonstrated job (cost control).
-Decided together:
-
-- **What stays.** Keep what a real project has set.
-- **Effort.** `model-route` rewrites a re-routed spawn's `model` and nothing
-  else, so a planner routed to `sonnet` keeps the frontmatter's `effort: high`.
-  ADR-014 and ADR-015 still say a hook's `effort` is stripped (2.1.241);
-  `f554b76` measured on 2.1.294 that it applies and that
-  `CLAUDE_CODE_EFFORT_LEVEL` beats it. **Needs a decision first:** an ADR
-  superseding ADR-015's measurement, saying whether a project routes effort and
-  from what. **Done, if it does:** a hook test (`engine/tests/e2e`) whose re-routed spawn
-  carries the effort, red on `620901d`, and `spec-flow models` showing it.
-- **The spec-writer on `haiku`.** ADR-030 and ADR-031 hold the two risks a
-  cheaper tier brings. On one real run it cost US$0.18 of US$2.07 (US$0.09 for
-  the spec, US$0.08 for the fold), so the case is the questions it asks, not
-  the price. Routing is per agent, not per mode: its fold, the one reading of
-  whether a test proves its requirement (ADR-020), moves with it. **Done:**
-  `haiku` at `high` over three real runs, compared with `sonnet` on question
-  rounds, agent-gate blocks, fold `GAPS` and rejected sign-offs, which nothing
-  records yet. Needs the effort question answered: a route keeps the `medium`
-  its frontmatter declares.
+ADR-030 and ADR-031 hold the two risks a cheaper tier brings. On one real run
+it cost US$0.18 of US$2.07 (US$0.09 for the spec, US$0.08 for the fold), so
+the case is the questions it asks, not the price. Routing is per agent, not
+per mode: its fold, the one reading of whether a test proves its requirement
+(ADR-020), moves with it. A route can now name its effort (ADR-058).
+**Done:** `haiku` at `high` over three real runs, compared with `sonnet` on
+question rounds, agent-gate blocks, fold `GAPS` and rejected sign-offs, which
+nothing records yet.
 
 ### B48 — what needs a database or a running app is checked by nobody
 

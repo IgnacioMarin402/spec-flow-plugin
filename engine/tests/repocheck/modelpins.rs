@@ -17,14 +17,6 @@ use spec_flow::jsre::Re;
 
 use crate::{Report, md_in, read_rel, surfaces};
 
-/// The agents that take the human's session effort, each with the reason. An
-/// agent missing here AND declaring no effort fails: that is
-/// indistinguishable from nobody having considered it (ADR-015).
-pub const INHERITS_EFFORT: [(&str, &str); 1] = [(
-    "implementer",
-    "the milestone decides the work, and its difficulty is the plan's claim rather than this file's — a human who dials their session up for a hard feature should reach the code that feature needs",
-)];
-
 /// Where routing is described. `hooks` and `engine` route nothing, but a
 /// version reaches prose through whichever file nobody thought to scan.
 pub const MODEL_PIN_DIRS: [&str; 7] = [
@@ -111,23 +103,18 @@ pub fn model_pins(root: &Path) -> Report {
         }
         let name = file.trim_end_matches(".md");
         let effort = EFFORT_LINE.captures(head).map(|e| e[1].to_string());
-        let inherits = INHERITS_EFFORT.iter().any(|(n, _)| *n == name);
         match &effort {
             Some(e) if !EFFORT_LEVELS.contains(&e.as_str()) => {
-                r.problems.push(format!("agents/{file} declares `effort: {e}`, which is not one of {}. Nothing downstream will complain: a spawn discards an effort it cannot read, so a typo here is a setting that looks applied and is not — see ADR-015.", EFFORT_LEVELS.join(", ")));
+                r.problems.push(format!("agents/{file} declares `effort: {e}`, which is not one of {}. model-route writes it into every spawn of this agent, and a level Claude Code cannot read is a setting that looks applied and is not.", EFFORT_LEVELS.join(", ")));
                 continue;
             }
-            None if !inherits => {
-                r.problems.push(format!("agents/{file} declares no `effort:` and is not listed in INHERITS_EFFORT in {MODEL_PIN_SELF}. An agent with no effort inherits the human's session, so the flow's cost stops being a property of the flow — a cheap pass runs at `max` whenever someone's session is. Declare one, or record there why this agent should follow the session, so the asymmetry is a decision rather than the one nobody got to."));
-                continue;
-            }
-            Some(e) if inherits => {
-                r.problems.push(format!("agents/{file} declares `effort: {e}` while INHERITS_EFFORT in {MODEL_PIN_SELF} still says it should follow the session. One of the two is stale, and the file that loses is whichever nobody re-read."));
+            None => {
+                r.problems.push(format!("agents/{file} declares no `effort:`. An agent with none runs at the session's effort, so the flow's cost stops being a property of the flow — a cheap pass runs at `max` whenever someone's session is. Declare one; a project changes it with a route (ADR-058)."));
                 continue;
             }
             _ => {}
         }
-        let effort = effort.unwrap_or_else(|| "inherited from the session".into());
+        let effort = effort.unwrap_or_default();
         routing.push(format!("{name} -> {declared}, effort {effort}"));
     }
     let scanned = surfaces(

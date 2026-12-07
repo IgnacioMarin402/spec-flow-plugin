@@ -1,6 +1,6 @@
 ---
-description: Show which model tier each spec-flow agent will run on in this repo, and which layer decided it. Optionally set or clear one agent's tier.
-argument-hint: "[<agent> <tier> | <agent> default]"
+description: Show which model tier and effort each spec-flow agent will run on in this repo, and which layer decided it. Optionally set or clear one agent's route.
+argument-hint: "[<agent> <tier> | <agent> effort <level> | <agent> default]"
 ---
 
 Run:
@@ -20,16 +20,23 @@ setting the hooks cannot apply; relay what it says and stop.
 
 ## With arguments
 
-**$ARGUMENTS** is empty for the report above. Otherwise it is `<agent> <tier>`
-or `<agent> default`, and you edit `.claude/spec-flow.config.json` in the
-consuming repo:
+**$ARGUMENTS** is empty for the report above. Otherwise it is `<agent> <tier>`,
+`<agent> effort <level>` or `<agent> default`, and you edit
+`.claude/spec-flow.config.json` in the consuming repo:
 
-- `<agent> <tier>` — set `agents.<agent>` to that tier. Create the file, or the
-  `agents` object, if either is missing; leave every other key alone,
-  `max_opus_calls` and `max_architect_calls` included.
+- `<agent> <tier>` — set the agent's tier. An entry that is a tier string
+  becomes that tier; an entry that is an object gets its `"model"` set.
+- `<agent> effort <level>` — set the agent's effort, one of `low`, `medium`,
+  `high`, `xhigh`, `max`. The entry becomes an object holding `"effort"`, with
+  `"model"` kept if it named a tier.
 - `<agent> default` — delete that agent's entry, falling back to what the
   plugin ships. Delete the `agents` object too if it ends up empty, rather than
   leaving `{}` behind.
+
+Create the file, or the `agents` object, if either is missing; leave every
+other key alone, `max_opus_calls` and `max_architect_calls` included. During a
+run a hook denies the write: the routes are set between runs (ADR-058). Say
+so, and that the person can stand the run down to change one.
 
 Then run the report again and show what it says. That second run is the
 confirmation — it reads the file back through the same code the spawn hook

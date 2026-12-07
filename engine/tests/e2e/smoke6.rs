@@ -57,14 +57,33 @@ fn model_route(repo: &Path, p: Value, attended: &str) -> Output {
     h.run("model-route", p, repo)
 }
 
+/// An agent's model and effort as its frontmatter ships them.
+fn frontmatter(agent: &str) -> (String, String) {
+    let text = read(engine_dir().join(format!("agents/{agent}.md")));
+    let field = |k: &str| {
+        Regex::new(&format!(r"(?m)^{k}:[ \t]*(\S+)"))
+            .unwrap()
+            .captures(&text)
+            .map(|m| m[1].to_string())
+            .unwrap_or_default()
+    };
+    (field("model"), field("effort"))
+}
+
+fn pinned_to(input: &Value, (model, effort): &(String, String)) -> bool {
+    input["model"] == model.as_str() && input["effort"] == effort.as_str()
+}
+
+/// ADR-058: every spawn carries a model and an effort, so nothing the session
+/// set rides in on a spawn that names none.
 #[test]
-fn model_route_leaves_the_model_alone_when_the_project_declares_no_routing() {
+fn model_route_pins_the_shipped_tier_and_effort_when_the_project_declares_no_routing() {
     let repo = make_repo(RepoOpts::default());
     let r = model_route(&repo, agent_spawn("planner", json!({})), "");
     expect_status(&r, 0, "model-route");
     assert!(
-        routed(&r).get("model").is_none(),
-        "set a model for a repo that configured nothing: {}",
+        pinned_to(&routed(&r), &frontmatter("planner")),
+        "the spawn does not carry the planner's own tier and effort: {}",
         r.stdout
     );
 }
@@ -141,13 +160,14 @@ fn model_route_sends_the_architect_to_fable_when_the_project_routes_it_there() {
 }
 
 #[test]
-fn model_route_leaves_the_model_of_an_agent_the_project_did_not_re_route_alone() {
+fn model_route_keeps_the_shipped_tier_of_an_agent_the_project_did_not_re_route() {
     let repo = make_repo(RepoOpts::default());
     with_routing(&repo, json!({"reviewer": reviewer_elsewhere()}));
     assert!(
-        routed(&model_route(&repo, agent_spawn("planner", json!({})), ""))
-            .get("model")
-            .is_none(),
+        pinned_to(
+            &routed(&model_route(&repo, agent_spawn("planner", json!({})), "")),
+            &frontmatter("planner")
+        ),
         "re-routed a spawn nobody re-routed"
     );
 }
@@ -155,11 +175,13 @@ fn model_route_leaves_the_model_of_an_agent_the_project_did_not_re_route_alone()
 #[test]
 fn model_route_treats_restating_the_shipped_default_as_no_re_route() {
     let repo = make_repo(RepoOpts::default());
-    with_routing(&repo, json!({"planner": "opus"}));
+    let shipped = frontmatter("planner");
+    with_routing(&repo, json!({"planner": shipped.0}));
     assert!(
-        routed(&model_route(&repo, agent_spawn("planner", json!({})), ""))
-            .get("model")
-            .is_none(),
+        pinned_to(
+            &routed(&model_route(&repo, agent_spawn("planner", json!({})), "")),
+            &shipped
+        ),
         "reported a change nobody made"
     );
     assert!(
@@ -214,6 +236,158 @@ fn model_route_reads_a_routing_written_after_a_byte_order_mark_and_denies_the_en
         "reviwer",
         &r.stderr,
         "denied without naming the entry that is wrong",
+    );
+}
+
+// ---- ADR-058: an agent's model and effort are routed, never the session's
+
+/// Measured on 2.1.337: a spawn's own model and effort apply unless a hook
+/// writes over them, so the orchestrator could choose both.
+#[test]
+fn model_route_writes_the_route_over_a_model_and_effort_the_orchestrator_asked_for() {
+    let repo = repo_in("implement");
+    let shipped = frontmatter("planner");
+    let asked = if shipped.0 == "haiku" {
+        "sonnet"
+    } else {
+        "haiku"
+    };
+    let r = model_route(
+        &repo,
+        agent_spawn(
+            "planner",
+            json!({"prompt": "x", "model": asked, "effort": "max"}),
+        ),
+        "",
+    );
+    let input = routed(&r);
+    assert!(
+        pinned_to(&input, &shipped) && input["prompt"] == "x",
+        "the orchestrator's {asked}/max reached the planner, or its input was lost: {}",
+        r.stdout
+    );
+    must_match(
+        &format!("planner model: the spawn asked for {asked}"),
+        &read(state_path(&repo, "model-routes.log")),
+        "the override is not recorded",
+    );
+}
+
+#[test]
+fn model_route_carries_the_effort_a_project_routes() {
+    let repo = make_repo(RepoOpts::default());
+    let shipped = frontmatter("reviewer");
+    let other = if shipped.1 == "low" { "high" } else { "low" };
+    with_routing(&repo, json!({"reviewer": {"effort": other}}));
+    let input = routed(&model_route(&repo, agent_spawn("reviewer", json!({})), ""));
+    assert!(
+        input["effort"] == other && input["model"] == shipped.0.as_str(),
+        "want the shipped tier at effort {other}, got {input}"
+    );
+    with_routing(
+        &repo,
+        json!({"reviewer": {"model": reviewer_elsewhere(), "effort": other}}),
+    );
+    let input = routed(&model_route(&repo, agent_spawn("reviewer", json!({})), ""));
+    assert!(
+        input["effort"] == other && input["model"] == reviewer_elsewhere(),
+        "want {} at effort {other}, got {input}",
+        reviewer_elsewhere()
+    );
+}
+
+#[test]
+fn model_route_denies_a_route_naming_an_effort_that_is_no_level_or_a_key_that_routes_nothing() {
+    for entry in [
+        json!({"effort": "hihg"}),
+        json!({"tier": "haiku"}),
+        json!({}),
+    ] {
+        let repo = make_repo(RepoOpts::default());
+        with_routing(&repo, json!({"reviewer": entry}));
+        expect_status(
+            &model_route(&repo, agent_spawn("reviewer", json!({})), ""),
+            2,
+            &format!("a route of {entry} was applied as though it routes something"),
+        );
+    }
+}
+
+/// It beats every agent's effort and no hook writes over it (2.1.337), so a
+/// run under it would route nothing it says it routes.
+#[test]
+fn phase_guard_refuses_to_start_a_run_while_claude_code_effort_level_is_set() {
+    let start = |env: &[&str], repo: &Path| {
+        Hook {
+            env: env.iter().map(|e| e.to_string()).collect(),
+            ..Default::default()
+        }
+        .run(
+            "phase-guard",
+            crate::smoke3::phase_write_by(repo, "session-a", "spec"),
+            repo,
+        )
+    };
+    let repo = repo_in(" ");
+    let r = start(&["CLAUDE_CODE_EFFORT_LEVEL=high"], &repo);
+    expect_status(&r, 2, "a run started under CLAUDE_CODE_EFFORT_LEVEL");
+    must_match(
+        "CLAUDE_CODE_EFFORT_LEVEL",
+        &r.stderr,
+        "the refusal does not name the variable",
+    );
+    must_not_match(
+        "spec-flow init",
+        &r.stderr,
+        "the refusal sends the human to init",
+    );
+    let repo = repo_in(" ");
+    write(
+        repo.join(".claude/settings.json"),
+        r#"{"env":{"CLAUDE_CODE_EFFORT_LEVEL":"medium"}}"#,
+    );
+    let r = start(&[], &repo);
+    expect_status(&r, 2, "a run started under a settings env block's level");
+    must_match(
+        ".claude/settings.json",
+        &r.stderr,
+        "the refusal does not say where it is set",
+    );
+    let repo = repo_in(" ");
+    expect_status(
+        &start(&["CLAUDE_CODE_EFFORT_LEVEL=bogus"], &repo),
+        0,
+        "a value that is no level was read as one",
+    );
+}
+
+#[test]
+fn orchestrator_scope_denies_writing_the_routes_during_a_run_whoever_writes() {
+    let repo = make_repo(RepoOpts::default());
+    let routes = repo.join(".claude/spec-flow.config.json");
+    for (who, p) in [
+        (
+            "the session, before the trace shows attribution",
+            json!({"session_id": "s", "tool_name": "Write", "tool_input": {"file_path": routes, "content": "{}"}}),
+        ),
+        (
+            "a subagent",
+            json!({"session_id": "s", "agent_id": "impl1", "tool_name": "Edit", "tool_input": {"file_path": routes, "old_string": "a", "new_string": "b"}}),
+        ),
+        (
+            "a shell redirect",
+            json!({"session_id": "s", "tool_name": "Bash", "tool_input": {"command": "printf '{}' > .claude/spec-flow.config.json"}}),
+        ),
+    ] {
+        let r = scope(&repo, p);
+        expect_status(&r, 2, &format!("{who} wrote the routes mid-run"));
+        must_match("ADR-058", &r.stderr, "the denial does not cite its record");
+    }
+    set_phase(&repo, "idle");
+    expect_status(
+        &session_write(&repo, ".claude/spec-flow.config.json"),
+        0,
+        "the routes could not be written between runs",
     );
 }
 

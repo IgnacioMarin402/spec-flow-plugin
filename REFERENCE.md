@@ -264,31 +264,34 @@ HEAD.
   orchestrator summarises for a human. Counters: `.claude/state/opus_calls`
   and `.claude/state/architect_calls`
   ([ADR-038](decisions/038-the-architect-answers-the-implementer-and-a-re-plan-needs-a-wrong-plan.md)).
-- **`agents`** re-routes an agent to a tier: `opus`, `sonnet`, `haiku` or
-  `fable`. The architect advisor runs on Opus unless routed;
-  `/spec-flow:models architect fable` moves it to Fable. A hook applies it to
-  the spawn; an unknown agent or tier denies the
-  spawn ([ADR-014](decisions/014-a-project-routes-tiers-not-versions.md)).
-- **No `effort`**: the file routes a tier, not an effort. Four agents declare
-  their own; the implementer takes the session's `effortLevel`
-  ([ADR-015](decisions/015-effort-is-declared-where-the-role-is-emphatic.md),
-  [ADR-026](decisions/026-anatomy-is-stated-not-learned-from-source.md)).
-  `CLAUDE_CODE_EFFORT_LEVEL`, when set, overrides all of them, and
-  `spec-flow models` says so.
+- **`agents`** routes an agent: a tier (`opus`, `sonnet`, `haiku` or
+  `fable`), or `{ "model": <tier>, "effort": <level> }` with either key. The
+  architect advisor runs on Opus unless routed;
+  `/spec-flow:models architect fable` moves it to Fable. A hook writes the
+  route, or the agent's own frontmatter, into every spawn, over whatever the
+  orchestrator asked for; an unknown agent, tier or level denies the spawn
+  ([ADR-014](decisions/014-a-project-routes-tiers-not-versions.md),
+  [ADR-058](decisions/058-an-agents-model-and-effort-are-routed-never-inherited.md)).
+- **Effort is never the session's.** Every agent declares one
+  ([ADR-015](decisions/015-effort-is-declared-where-the-role-is-emphatic.md));
+  a route changes it. `CLAUDE_CODE_EFFORT_LEVEL` would override them all and no hook
+  can write over it, so a run does not start while it is set.
+- **During a run** nothing that goes through the hooks writes this file: the
+  routes and caps are the person's, set between runs.
 - **A concrete model version** is session-wide, set in the project's
   `.claude/settings.json` as `{"env": {"ANTHROPIC_DEFAULT_OPUS_MODEL": "<id>"}}`
   ([ADR-013](decisions/013-an-agent-names-a-tier-not-a-version.md)).
 - **A run does not start** over a file that does not parse or is not a JSON
   object, a cap that is not a whole number of calls (`null` included), or a
   route to an unknown agent or tier
-  ([ADR-049](decisions/049-a-setting-the-hooks-cannot-apply-refuses-a-runs-start.md)).
-  Mid-run each hook applies what it can: a file that does not parse gives the
+  ([ADR-049](decisions/049-a-setting-the-hooks-cannot-apply-refuses-a-runs-start.md)),
+  or with `CLAUDE_CODE_EFFORT_LEVEL` set. Mid-run each hook applies what it can: a file that does not parse gives the
   defaults, which the live view says; a cap no count can reach denies that
   role's calls; a route that cannot be applied denies this plugin's spawns.
 
 `spec-flow models` prints what each agent will run on and which layer decided
 it, through the same code the spawn hook uses. None of this resets between
-conversations; only `/model` and session-only effort do.
+conversations; `/model` and a session's effort change the orchestrator alone.
 
 ---
 
@@ -379,7 +382,7 @@ description is listed in every turn of the agents that carry the `Skill` tool.
 |---|---|
 | `/spec-flow <requirement>` | Full pipeline: spec, plan, review, implement, fold |
 | `/spec-fix <what's broken>` | Defect flow: triage, one implementer pass, same gate |
-| `/spec-flow:models` | Which tier each agent runs on and who decided. `<agent> <tier>` sets one, `<agent> default` clears it |
+| `/spec-flow:models` | Which tier and effort each agent runs on and who decided. `<agent> <tier>` or `<agent> effort <level>` sets one, `<agent> default` clears it |
 | `/spec-flow:resume [<SLUG>]` | Picks up a run a dead session left, at the step the disk says it reached ([ADR-024](decisions/024-a-run-resumes-from-what-is-on-disk.md)) |
 | agents | `spec-writer`, `planner`, `reviewer`, `implementer`, `architect` — each one's tier and effort are in its own frontmatter; `spec-flow models` prints them |
 

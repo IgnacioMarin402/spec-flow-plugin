@@ -64,6 +64,24 @@ fn row(out: &str, agent: &str) -> String {
         .unwrap_or_default()
 }
 
+/// Each shipped agent and the effort its frontmatter declares, read off the
+/// files rather than restated.
+fn agents_shipped() -> Vec<(String, String)> {
+    SHIPPED_NAMES
+        .iter()
+        .map(|n| {
+            let text = read(engine_dir().join(format!("agents/{n}.md")));
+            let effort = Regex::new(r"(?m)^effort:[ \t]*(\S+)")
+                .unwrap()
+                .captures(&text)
+                .map(|m| m[1].to_string())
+                .unwrap_or_default();
+            assert!(!effort.is_empty(), "agents/{n}.md declares no effort");
+            (n.to_string(), effort)
+        })
+        .collect()
+}
+
 /// The reviewer as this repo ships it, read off its frontmatter rather than
 /// restated, and a tier it does not ship with.
 struct Reviewer {
@@ -225,33 +243,49 @@ fn a_real_environment_variable_wins_over_both_files() {
     );
 }
 
-// ---- effort: the one layer with no project override to report
+// ---- effort: every agent declares one, and a project may route it (ADR-058)
 
 #[test]
 fn an_agent_that_declares_its_own_effort_is_reported_as_the_one_deciding_it() {
-    let rv = reviewer();
     let r = models(&[], &[]);
     ok(&r);
-    want_all(
-        &row(&r.out(), "reviewer"),
-        &[&format!("{} (agent)", rv.effort)],
-    );
-    want_all(&row(&r.out(), "implementer"), &["your session"]);
+    for (name, effort) in agents_shipped() {
+        want_all(&row(&r.out(), &name), &[&format!("{effort} (agent)")]);
+    }
 }
 
 #[test]
-fn a_session_effort_level_is_reported_for_the_agents_that_inherit_and_not_for_the_ones_that_do_not()
-{
-    let rv = reviewer();
+fn a_session_effort_level_decides_no_agent() {
     let r = models(
         &[(".claude/settings.json", r#"{"effortLevel":"xhigh"}"#.into())],
         &[],
     );
     ok(&r);
-    want_all(&row(&r.out(), "implementer"), &["xhigh (session)"]);
+    for (name, effort) in agents_shipped() {
+        want_all(&row(&r.out(), &name), &[&format!("{effort} (agent)")]);
+    }
+    assert!(
+        !r.out().contains("(session)"),
+        "an agent was reported as following the session's effortLevel:\n{}",
+        r.out()
+    );
+}
+
+#[test]
+fn a_projects_effort_route_is_reported_as_the_projects() {
+    let rv = reviewer();
+    let other = if rv.effort == "low" { "high" } else { "low" };
+    let r = models(
+        &[(
+            ".claude/spec-flow.config.json",
+            format!(r#"{{"agents":{{"reviewer":{{"effort":"{other}"}}}}}}"#),
+        )],
+        &[],
+    );
+    ok(&r);
     want_all(
         &row(&r.out(), "reviewer"),
-        &[&format!("{} (agent)", rv.effort)],
+        &[&format!("{other} (project, was {})", rv.effort)],
     );
 }
 

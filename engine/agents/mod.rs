@@ -1,5 +1,5 @@
-//! This plugin's agents: which tier each runs on and who decided it
-//! (ADR-014), the escalation budgets (ADR-038), who a spawn or a SendMessage
+//! This plugin's agents: which tier and effort each runs on and who decided
+//! it (ADR-014, ADR-058), the escalation budgets (ADR-038), who a spawn or a SendMessage
 //! is for, and what a stopped agent handed back.
 
 pub mod blocks;
@@ -22,12 +22,13 @@ use crate::state;
 /// `model` to a full id is refused as a schema error (ADR-014).
 pub const ALIASES: [&str; 4] = ["opus", "sonnet", "haiku", "fable"];
 
-/// What a subagent's frontmatter may declare. Nothing here APPLIES one: the
-/// project routes a tier, not an effort (ADR-015).
+/// What a frontmatter (ADR-015) or a project route may declare; `model-route`
+/// writes the resolved one into every spawn (ADR-058).
 pub const EFFORT_LEVELS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
 
-/// What a shipped agent's frontmatter declares; `effort` `""` inherits the
-/// session's.
+/// What a shipped agent's frontmatter declares. `effort` `""` declares none,
+/// which the repository's own check refuses: an agent with none would follow
+/// the session (ADR-058).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Agent {
     pub model: String,
@@ -225,14 +226,23 @@ pub fn match_agent<S: AsRef<str>>(nameish: &[String], candidates: &[S]) -> Strin
         .map_or_else(String::new, |m| m[2].to_lowercase())
 }
 
+/// One agent's route as the project declares it: a tier, an effort, or
+/// both. `""` leaves that half to the agent's frontmatter.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Route {
+    pub model: String,
+    pub effort: String,
+}
+
 /// The project's overrides, plus everything wrong with them. Problems are
 /// returned, not swallowed: a typo'd agent name reads as though it routes
 /// something and routes nothing, forever. A file that does not parse routes
-/// nothing, as it caps nothing.
+/// nothing, as it caps nothing. An entry is a tier (`"haiku"`) or an object
+/// naming `model`, `effort` or both (ADR-058).
 pub fn project_routing(
     root: &Path,
     shipped: &BTreeMap<String, String>,
-) -> (BTreeMap<String, String>, Vec<String>) {
+) -> (BTreeMap<String, Route>, Vec<String>) {
     let mut routing = BTreeMap::new();
     let mut problems = Vec::new();
     let Some(text) = state::read_text(&project_config_path(root)) else {
@@ -250,8 +260,14 @@ pub fn project_routing(
         return (routing, problems);
     };
     let known: Vec<&str> = shipped.keys().map(String::as_str).collect();
+    let bad_tier = |raw: &str, v: &Value| {
+        format!(
+            r#""agents": {{ "{raw}": {v} }} is not one of {}. A spawn only accepts a tier — a full model id is refused by the tool call itself."#,
+            ALIASES.join(", ")
+        )
+    };
     // A map's keys are sorted: the problems come in one order every time.
-    for (raw, tier) in m {
+    for (raw, entry) in m {
         let name = raw.to_lowercase();
         if !known.is_empty() && !known.contains(&name.as_str()) {
             problems.push(format!(
@@ -260,20 +276,61 @@ pub fn project_routing(
             ));
             continue;
         }
-        match tier {
+        match entry {
             Value::String(t) if ALIASES.contains(&t.as_str()) => {
-                routing.insert(name, t.clone());
+                routing.insert(
+                    name,
+                    Route {
+                        model: t.clone(),
+                        effort: String::new(),
+                    },
+                );
             }
-            _ => problems.push(format!(
-                r#""agents": {{ "{raw}": {tier} }} is not one of {}. A spawn only accepts a tier — a full model id is refused by the tool call itself."#,
-                ALIASES.join(", ")
-            )),
+            Value::Object(o) => {
+                let mut route = Route::default();
+                let mut ok = true;
+                for (k, v) in o {
+                    match (k.as_str(), v) {
+                        ("model", Value::String(t)) if ALIASES.contains(&t.as_str()) => {
+                            route.model = t.clone();
+                        }
+                        ("model", _) => {
+                            problems.push(bad_tier(raw, entry));
+                            ok = false;
+                        }
+                        ("effort", Value::String(e)) if EFFORT_LEVELS.contains(&e.as_str()) => {
+                            route.effort = e.clone();
+                        }
+                        ("effort", _) => {
+                            problems.push(format!(
+                                r#""agents": {{ "{raw}": {entry} }} names an effort that is not one of {}."#,
+                                EFFORT_LEVELS.join(", ")
+                            ));
+                            ok = false;
+                        }
+                        _ => {
+                            problems.push(format!(
+                                r#""agents": {{ "{raw}": {entry} }} holds "{k}", which routes nothing: an entry names a "model", an "effort", or both."#
+                            ));
+                            ok = false;
+                        }
+                    }
+                }
+                if ok && route == Route::default() {
+                    problems.push(format!(
+                        r#""agents": {{ "{raw}": {{}} }} routes nothing: name a "model", an "effort", or both."#
+                    ));
+                } else if ok {
+                    routing.insert(name, route);
+                }
+            }
+            _ => problems.push(bad_tier(raw, entry)),
         }
     }
     (routing, problems)
 }
 
-/// Who decided the tier an agent runs on.
+/// Who decided a value an agent runs on.
 #[derive(Debug, PartialEq)]
 pub enum Source {
     /// What the agent ships with.
@@ -282,21 +339,95 @@ pub enum Source {
     Project,
 }
 
-/// The tier `agent` will run on and who decided it. `Project` only when the
-/// override differs from the shipped default: restating the default is not
-/// a re-route.
-pub fn resolve_model(
-    root: &Path,
-    agent: &str,
-    shipped: &BTreeMap<String, String>,
-) -> (String, Source, Vec<String>) {
+/// The tier and effort `agent` will run on, and who decided each. `Project`
+/// only when the override differs from the shipped value: restating it is
+/// not a re-route.
+pub struct Resolved {
+    pub model: String,
+    pub model_source: Source,
+    pub effort: String,
+    pub effort_source: Source,
+    pub problems: Vec<String>,
+}
+
+pub fn resolve(root: &Path, agent: &str, tiers: &BTreeMap<String, String>) -> Resolved {
     let name = agent.to_lowercase();
-    let (routing, problems) = project_routing(root, shipped);
-    let fallback = shipped.get(&name).cloned().unwrap_or_default();
-    match routing.get(&name) {
-        Some(o) if !o.is_empty() && *o != fallback => (o.clone(), Source::Project, problems),
-        _ => (fallback, Source::Default, problems),
+    let (routing, problems) = project_routing(root, tiers);
+    let route = routing.get(&name).cloned().unwrap_or_default();
+    let pick = |over: &str, fallback: String| {
+        if !over.is_empty() && over != fallback {
+            (over.to_string(), Source::Project)
+        } else {
+            (fallback, Source::Default)
+        }
+    };
+    let (model, model_source) = pick(&route.model, tiers.get(&name).cloned().unwrap_or_default());
+    let (effort, effort_source) = pick(
+        &route.effort,
+        shipped()
+            .get(&name)
+            .map(|a| a.effort.clone())
+            .unwrap_or_default(),
+    );
+    Resolved {
+        model,
+        model_source,
+        effort,
+        effort_source,
+        problems,
     }
+}
+
+/// A value read from the session's settings or environment, and where.
+#[derive(Clone, Debug)]
+pub struct Found {
+    pub value: String,
+    pub source: String,
+}
+
+/// The project's Claude Code settings files, lowest precedence first.
+pub fn settings_layers(root: &Path) -> Vec<(&'static str, Map<String, Value>)> {
+    [".claude/settings.json", ".claude/settings.local.json"]
+        .iter()
+        .filter_map(|label| {
+            let text = state::read_text(&root.join(label))?;
+            match serde_json::from_str::<Value>(&text) {
+                Ok(Value::Object(m)) => Some((*label, m)),
+                _ => None,
+            }
+        })
+        .collect()
+}
+
+/// A settings file's `env` entry for `key`, when set to something.
+pub fn env_str<'a>(settings: &'a Map<String, Value>, key: &str) -> Option<&'a str> {
+    settings
+        .get("env")?
+        .as_object()?
+        .get(key)?
+        .as_str()
+        .filter(|v| !v.is_empty())
+}
+
+/// `CLAUDE_CODE_EFFORT_LEVEL` as the session sets it: the shell first, then
+/// the settings files' `env` blocks. Measured on 2.1.294 and 2.1.337: it beats
+/// every agent's effort, a spawn's own and a hook's rewrite alike, so while it
+/// is set no route's effort applies (ADR-058).
+pub fn session_effort_override(root: &Path) -> Option<Found> {
+    if let Ok(v) = std::env::var("CLAUDE_CODE_EFFORT_LEVEL")
+        && !v.is_empty()
+    {
+        return Some(Found {
+            value: v,
+            source: "the environment".into(),
+        });
+    }
+    settings_layers(root).iter().rev().find_map(|(label, s)| {
+        Some(Found {
+            value: env_str(s, "CLAUDE_CODE_EFFORT_LEVEL")?.into(),
+            source: (*label).into(),
+        })
+    })
 }
 
 static WORD_ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_-]+$").unwrap());
