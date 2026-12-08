@@ -77,15 +77,20 @@ whether a run writes the statement at all, and which agent does.
 
 ### B55 — the implementer on the cheapest tier
 
-On `sonnet`, the implementers of the one real run on `80feaea` or later cost
-at least US$1.16 for two milestones; `haiku`'s prices are a twentieth of
-`sonnet`'s. Decided by a paired experiment, not by price: the same milestones
-on both tiers at the same session effort, on an engine at `80feaea` or later
-(ADR-038), with the advisor off, plugin auto-update off, and `engine=`
-naming a commit on every gate line. Compared on gate attempts per milestone,
-architect calls, test-first and cost. **Done:** the result
-recorded in `decisions/`, whichever way it goes.
-
+Decided by a paired experiment, not by price: the same milestones on both
+tiers at the same session effort, compared on gate attempts per milestone,
+architect calls, test-first and cost. **First pair, simple milestones:** on
+`d8d0389`, six headless runs of one requirement (removing an item, and a unit
+count) on the eval cart repo, the implementer routed by the project to
+`haiku` or `sonnet`, the session on Opus. All six reached `done`, archived
+`SHIPPED`, with every gate passed at the first attempt, no architect call, and
+`spec-flow check` green. The `haiku` implementers ran each test red before its
+code; stats could not pair the `sonnet` ones (B36). The implementer cost
+≈US$0.01 on `haiku` against ≈US$0.05–0.14 on `sonnet`; whole runs US$1.27–1.52
+against US$1.31–1.50. **Open:** the same pair over harder milestones (several
+files, more logic, ideally an architect call), which the maintainer asked for
+before deciding. **Done:** the result recorded in `decisions/`, whichever way
+it goes.
 ### B60 — milestones in parallel, each on a branch of its own (opt-in)
 
 A run implements M1..Mn one after another on one branch, and the gate judges
