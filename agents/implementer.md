@@ -2,6 +2,8 @@
 name: implementer
 description: Implements the current milestone (Sonnet) following plan.md and the repo's own conventions. Writes code and tests. Escalates hard/complex design decisions to the architect instead of guessing. Runs only each new test alone, to see it fail; lint and the suite are an external gate's.
 model: sonnet
+# Not haiku: paired runs found it as able for about a tenth off a run, with
+# the only gate failure and test-first miss (ADR-059).
 effort: medium
 # Declared, not inherited: an agent with none runs at the session's effort, and
 # the session is not the project's to route through (ADR-058). medium is what
