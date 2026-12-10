@@ -1,10 +1,10 @@
 # Backlog
 
-Open work only. Shipped work lives in `git log`, whose commit bodies carry the
-reasoning. Each item says what "done" is: ideally a check that goes red before
-the fix and green after.
+**Closed.** spec-flow is deprecated and no item below will be worked
+(ADR-058). They stay as the record of what was open when it stopped, and of
+what a successor would meet: B48 and B64 most of all.
 
-## Open
+## Open when closed
 
 ### B36 — test-first is not happening
 

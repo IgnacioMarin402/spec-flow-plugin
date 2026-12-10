@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "spec-flow",
   "displayName": "spec-flow",
-  "description": "Ships a feature only when a test that actually ran proves every requirement in its spec. Free-text requirement -> spec (you sign it off) -> plan -> review -> implement per milestone, gated by a lint/test/spec-trace loop that runs outside the model. For Node projects; your repo declares its test and lint commands in .spec-flow/config.json, which `spec-flow init` writes.",
+  "description": "Deprecated: no longer developed (see the README). Ships a feature only when a test that actually ran proves every requirement in its spec. Free-text requirement -> spec (you sign it off) -> plan -> review -> implement per milestone, gated by a lint/test/spec-trace loop that runs outside the model. For Node projects; your repo declares its test and lint commands in .spec-flow/config.json, which `spec-flow init` writes.",
   "author": {
     "name": "Ignacio Marín"
   },
