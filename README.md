@@ -1,5 +1,12 @@
 # spec-flow
 
+> **Deprecated (2026-12-10).** spec-flow is no longer developed. It still works
+> as it is, but no fix or feature will follow, and the open backlog is closed.
+> Most of the engine orchestrates subagents for models that no longer need it;
+> what outlives it is the premise — verify code a model wrote outside that
+> model's reach — which a successor would keep without any of the
+> orchestration ([ADR-058](decisions/058-spec-flow-is-deprecated.md)).
+
 **A feature ships only when a test that actually ran proves every requirement
 in its spec.** It closes the quiet failure: a requirement everyone believes is
 covered, with no test that proves it.

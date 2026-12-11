@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "spec-flow",
-      "description": "Spec-driven multi-agent pipeline for Node projects: a feature ships only when a test that actually ran proves every requirement in its spec.",
+      "description": "Deprecated: no longer developed (see the README). Spec-driven multi-agent pipeline for Node projects: a feature ships only when a test that actually ran proves every requirement in its spec.",
       "author": {
         "name": "Ignacio Marín"
       },
