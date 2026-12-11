@@ -4,6 +4,7 @@
 //! write only `.claude/state/` and `specflow/`, the hooks' own logs excepted.
 //! A subagent's call carries its `agent_id`, the session's none — the whole
 //! test — so it arms only once the trace shows this build attributes calls.
+//! One write it denies before that, from anyone: the routes file (ADR-058).
 
 use std::path::Path;
 use std::sync::LazyLock;
@@ -39,6 +40,9 @@ const READABLE: [&str; 5] = [
     ".spec-flow/",
     ".claude/",
 ];
+
+/// The person's preferences: the routes and the caps.
+const ROUTES: &str = ".claude/spec-flow.config.json";
 
 static HOOKS_ONLY: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^\.claude/state/[^/]+\.log$").unwrap());
@@ -146,10 +150,36 @@ pub fn run(input: &Input) -> Exit {
         return Exit::Pass;
     }
     let call = input.read::<Call>().unwrap_or_default();
+    let tool = js_string(call.tool_name.as_ref());
+    // The routes are the person's, set between runs: no agent's job writes
+    // them, so the denial needs no attribution and holds before the trace
+    // shows any (ADR-058).
+    if tool != "Read" {
+        let input = call.tool_input.clone().unwrap_or_default();
+        let field = |k: &str| js_string(input.get(k).filter(|v| !v.is_null()));
+        let targets = if tool == "Bash" {
+            bash_writes(&shell::resolve_cd(&field("command")))
+        } else {
+            ["file_path", "notebook_path", "filePath"]
+                .iter()
+                .map(|k| field(k))
+                .filter(|f| !f.is_empty())
+                .collect()
+        };
+        if targets
+            .iter()
+            .filter_map(|t| in_repo(&root, t))
+            .any(|rel| rel == ROUTES)
+        {
+            return deny(&format!(
+                "writing {ROUTES} during a run. It holds the agents' routes and the escalation caps, and they are the person's to set between runs, never this run's to change (ADR-058). \
+                 To change one now, the person stands the run down from their own terminal (`printf idle > .claude/state/phase`), edits it, and resumes with /spec-flow:resume."
+            ));
+        }
+    }
     if matches!(&call.agent_id, Some(Value::String(s)) if !s.is_empty()) {
         return Exit::Pass; // a subagent: its role decides what it touches
     }
-    let tool = js_string(call.tool_name.as_ref());
     let dir = state::state_dir(&root);
     let trace = state::read_text(&dir.join("run-trace.log")).unwrap_or_default();
     if !ATTRIBUTED_TRACE.test(&trace) {

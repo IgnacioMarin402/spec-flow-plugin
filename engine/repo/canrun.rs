@@ -92,5 +92,21 @@ pub fn check_start(root: &Path) -> Result<(), Refusal> {
             ),
         });
     }
+    // The session's effort beats every agent's and no hook can write over
+    // it: a run under it would route nothing it says it routes (ADR-058).
+    // A value that is no level is not read as one, by Claude Code or here.
+    if let Some(e) = agents::session_effort_override(root)
+        && agents::EFFORT_LEVELS.contains(&e.value.to_lowercase().as_str())
+    {
+        return Err(Refusal {
+            kind: "session-effort",
+            msg: format!(
+                "CLAUDE_CODE_EFFORT_LEVEL is set to {} ({}). It overrides the effort of every agent, \
+                 its own and its route's alike, and no hook can write over it, so the agents would run \
+                 at the session's effort rather than their own (ADR-058). Unset it, then start the run again.",
+                e.value, e.source
+            ),
+        });
+    }
     Ok(())
 }

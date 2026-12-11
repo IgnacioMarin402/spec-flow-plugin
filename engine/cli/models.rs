@@ -2,44 +2,18 @@
 //! decided it. Its failure mode is not crashing; it is five tidy rows saying
 //! "plugin default" over a config it never found.
 
-use serde_json::{Map, Value};
+use serde_json::Value;
 
-use crate::agents;
+use crate::agents::{self, Found, env_str};
 use crate::repo::canrun;
 use crate::state;
 use crate::tracelines::pad_end;
-
-/// A value and the layer it came from.
-#[derive(Clone)]
-struct Found {
-    value: String,
-    source: String,
-}
-
-fn env_str<'a>(settings: &'a Map<String, Value>, key: &str) -> Option<&'a str> {
-    settings
-        .get("env")?
-        .as_object()?
-        .get(key)?
-        .as_str()
-        .filter(|v| !v.is_empty())
-}
 
 pub fn models(_: &[String]) -> i32 {
     // The working directory, as the command is run from the repository.
     let root = std::env::current_dir().unwrap_or_default();
     // Lowest precedence first.
-    let layers: Vec<(&str, Map<String, Value>)> =
-        [".claude/settings.json", ".claude/settings.local.json"]
-            .iter()
-            .filter_map(|label| {
-                let text = state::read_text(&root.join(label))?;
-                match serde_json::from_str::<Value>(&text) {
-                    Ok(Value::Object(m)) => Some((*label, m)),
-                    _ => None,
-                }
-            })
-            .collect();
+    let layers = agents::settings_layers(&root);
     let mut pins: std::collections::HashMap<&str, Found> = std::collections::HashMap::new();
     for (label, s) in &layers {
         for tier in agents::ALIASES {
@@ -77,20 +51,7 @@ pub fn models(_: &[String]) -> i32 {
             source: (*label).into(),
         })
     });
-    let mut env_level = layers.iter().rev().find_map(|(label, s)| {
-        Some(Found {
-            value: env_str(s, "CLAUDE_CODE_EFFORT_LEVEL")?.into(),
-            source: (*label).into(),
-        })
-    });
-    if let Ok(v) = std::env::var("CLAUDE_CODE_EFFORT_LEVEL")
-        && !v.is_empty()
-    {
-        env_level = Some(Found {
-            value: v,
-            source: "the environment".into(),
-        });
-    }
+    let env_level = agents::session_effort_override(&root);
     let valid = env_level
         .as_ref()
         .is_some_and(|e| agents::EFFORT_LEVELS.contains(&e.value.to_lowercase().as_str()));
@@ -130,8 +91,13 @@ pub fn models(_: &[String]) -> i32 {
         .iter()
         .map(|a| {
             let fallback = shipped.get(a).cloned().unwrap_or_default();
-            let tier = routing.get(a).cloned().unwrap_or_else(|| fallback.clone());
-            let decided = if !declared.contains(a) {
+            let route = routing.get(a).cloned().unwrap_or_default();
+            let tier = if route.model.is_empty() {
+                fallback.clone()
+            } else {
+                route.model.clone()
+            };
+            let decided = if !declared.contains(a) || route.model.is_empty() {
                 "plugin default".to_string()
             } else if tier == fallback {
                 "project (restates the default)".into()
@@ -146,6 +112,9 @@ pub fn models(_: &[String]) -> i32 {
             let effort = match (&env_level, &session) {
                 (Some(e), _) if valid => {
                     format!("{} (CLAUDE_CODE_EFFORT_LEVEL, {})", e.value, e.source)
+                }
+                _ if !route.effort.is_empty() && route.effort != agent_effort => {
+                    format!("{} (project, was {})", route.effort, agent_effort)
                 }
                 _ if !agent_effort.is_empty() => format!("{agent_effort} (agent)"),
                 (_, Some(s)) => format!("{} (session)", s.value),
@@ -208,9 +177,10 @@ pub fn models(_: &[String]) -> i32 {
          the whole point of naming a tier. To pin one, that is Claude Code's own setting\n  \
          rather than this engine's: an ANTHROPIC_DEFAULT_<TIER>_MODEL entry in\n  \
          .claude/settings.json's \"env\" block. A tier is per agent; a pin is per session.\n\n  \
-         EFFORT marked (agent) is declared in that agent's own frontmatter and this project\n  \
-         cannot change it: a project override routes a tier, not an effort. The rest follow\n  \
-         the session, which \"effortLevel\" in .claude/settings.json sets for all of them at once.\n"
+         EFFORT marked (agent) is declared in that agent's own frontmatter; a project\n  \
+         changes it with an object entry, {{ \"agents\": {{ \"planner\": {{ \"effort\": \"medium\" }} }} }},\n  \
+         which may name a \"model\" too. A hook writes both into every spawn, over\n  \
+         whatever the orchestrator asked for: no agent follows the session (ADR-058).\n"
     );
     match &env_level {
         Some(e) if !valid => println!(
@@ -220,7 +190,7 @@ pub fn models(_: &[String]) -> i32 {
             agents::EFFORT_LEVELS.join(", ")
         ),
         Some(e) => println!(
-            "\n  CLAUDE_CODE_EFFORT_LEVEL is set ({}), so every agent runs at {}:\n  it overrides each agent's own effort and the session's. Unset it to let them apply.",
+            "\n  CLAUDE_CODE_EFFORT_LEVEL is set ({}), so every agent runs at {}:\n  it overrides each agent's own effort, and no hook can write over it.\n  No run starts while it is set (ADR-058). Unset it to let the routes apply.",
             e.source, e.value
         ),
         None => {}

@@ -407,16 +407,17 @@ fn model_pins_routing() {
             "not one of",
         ),
         (
-            "an agent that declares no effort and is not recorded as inheriting is reported",
+            "an agent that declares no effort is reported",
             one(
                 "agents/quiet.md",
                 agent("quiet", "sonnet", "Does a job (Sonnet).", Effort::Omitted),
             ),
             true,
-            "INHERITS_EFFORT",
+            "declares no `effort:`",
         ),
+        // No agent follows the session, the implementer included (ADR-058).
         (
-            "an agent recorded as inheriting may omit effort",
+            "the implementer declaring no effort is reported too",
             one(
                 "agents/implementer.md",
                 agent(
@@ -427,21 +428,7 @@ fn model_pins_routing() {
                 ),
             ),
             true,
-            "",
-        ),
-        (
-            "an agent recorded as inheriting must not also declare an effort",
-            one(
-                "agents/implementer.md",
-                agent(
-                    "implementer",
-                    "sonnet",
-                    "Implements (Sonnet).",
-                    Effort::Level("high"),
-                ),
-            ),
-            true,
-            "stale",
+            "declares no `effort:`",
         ),
     ];
     for (name, files, baseline, want) in cases {

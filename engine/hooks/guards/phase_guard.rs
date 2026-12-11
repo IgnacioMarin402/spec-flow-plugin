@@ -357,7 +357,7 @@ pub fn run(input: &Input) -> Exit {
             return Exit::Pass; // arms nothing
         }
         if let Err(e) = canrun::check_start(&root) {
-            let tail = if matches!(e.kind, "foreign-change" | "settings") {
+            let tail = if matches!(e.kind, "foreign-change" | "settings" | "session-effort") {
                 "."
             } else {
                 " — `spec-flow init`, run from the repository root, writes the contract."
