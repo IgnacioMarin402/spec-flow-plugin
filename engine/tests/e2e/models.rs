@@ -243,7 +243,7 @@ fn a_real_environment_variable_wins_over_both_files() {
     );
 }
 
-// ---- effort: every agent declares one, and a project may route it (ADR-058)
+// ---- effort: every agent declares one, and a project may route it (ADR-060)
 
 #[test]
 fn an_agent_that_declares_its_own_effort_is_reported_as_the_one_deciding_it() {

@@ -1,5 +1,5 @@
 //! This plugin's agents: which tier and effort each runs on and who decided
-//! it (ADR-014, ADR-058), the escalation budgets (ADR-038), who a spawn or a SendMessage
+//! it (ADR-014, ADR-060), the escalation budgets (ADR-038), who a spawn or a SendMessage
 //! is for, and what a stopped agent handed back.
 
 pub mod blocks;
@@ -23,12 +23,12 @@ use crate::state;
 pub const ALIASES: [&str; 4] = ["opus", "sonnet", "haiku", "fable"];
 
 /// What a frontmatter (ADR-015) or a project route may declare; `model-route`
-/// writes the resolved one into every spawn (ADR-058).
+/// writes the resolved one into every spawn (ADR-060).
 pub const EFFORT_LEVELS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
 
 /// What a shipped agent's frontmatter declares. `effort` `""` declares none,
 /// which the repository's own check refuses: an agent with none would follow
-/// the session (ADR-058).
+/// the session (ADR-060).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Agent {
     pub model: String,
@@ -238,7 +238,7 @@ pub struct Route {
 /// returned, not swallowed: a typo'd agent name reads as though it routes
 /// something and routes nothing, forever. A file that does not parse routes
 /// nothing, as it caps nothing. An entry is a tier (`"haiku"`) or an object
-/// naming `model`, `effort` or both (ADR-058).
+/// naming `model`, `effort` or both (ADR-060).
 pub fn project_routing(
     root: &Path,
     shipped: &BTreeMap<String, String>,
@@ -412,7 +412,7 @@ pub fn env_str<'a>(settings: &'a Map<String, Value>, key: &str) -> Option<&'a st
 /// `CLAUDE_CODE_EFFORT_LEVEL` as the session sets it: the shell first, then
 /// the settings files' `env` blocks. Measured on 2.1.294 and 2.1.337: it beats
 /// every agent's effort, a spawn's own and a hook's rewrite alike, so while it
-/// is set no route's effort applies (ADR-058).
+/// is set no route's effort applies (ADR-060).
 pub fn session_effort_override(root: &Path) -> Option<Found> {
     if let Ok(v) = std::env::var("CLAUDE_CODE_EFFORT_LEVEL")
         && !v.is_empty()

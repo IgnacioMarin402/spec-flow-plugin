@@ -1,4 +1,4 @@
-# ADR-058 — an agent's model and effort are routed, never inherited from the session
+# ADR-060 — an agent's model and effort are routed, never inherited from the session
 
 **Date:** 2026-12-07 · **Status:** accepted · **Governs:** `engine/agents/mod.rs`, `engine/hooks/guards/model_route.rs`, `engine/hooks/guards/orchestrator_scope.rs`, `engine/repo/canrun.rs`, `engine/cli/models.rs`, `agents/implementer.md`, `commands/models.md`, `REFERENCE.md` · **Supersedes:** ADR-015 where it lets an agent inherit the session's effort and says a project cannot set one · **Extends:** ADR-014, ADR-049
 

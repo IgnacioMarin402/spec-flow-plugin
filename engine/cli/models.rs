@@ -180,7 +180,7 @@ pub fn models(_: &[String]) -> i32 {
          EFFORT marked (agent) is declared in that agent's own frontmatter; a project\n  \
          changes it with an object entry, {{ \"agents\": {{ \"planner\": {{ \"effort\": \"medium\" }} }} }},\n  \
          which may name a \"model\" too. A hook writes both into every spawn, over\n  \
-         whatever the orchestrator asked for: no agent follows the session (ADR-058).\n"
+         whatever the orchestrator asked for: no agent follows the session (ADR-060).\n"
     );
     match &env_level {
         Some(e) if !valid => println!(
@@ -190,7 +190,7 @@ pub fn models(_: &[String]) -> i32 {
             agents::EFFORT_LEVELS.join(", ")
         ),
         Some(e) => println!(
-            "\n  CLAUDE_CODE_EFFORT_LEVEL is set ({}), so every agent runs at {}:\n  it overrides each agent's own effort, and no hook can write over it.\n  No run starts while it is set (ADR-058). Unset it to let the routes apply.",
+            "\n  CLAUDE_CODE_EFFORT_LEVEL is set ({}), so every agent runs at {}:\n  it overrides each agent's own effort, and no hook can write over it.\n  No run starts while it is set (ADR-060). Unset it to let the routes apply.",
             e.source, e.value
         ),
         None => {}

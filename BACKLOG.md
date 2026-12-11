@@ -48,7 +48,7 @@ ADR-030 and ADR-031 hold the two risks a cheaper tier brings. On one real run
 it cost US$0.18 of US$2.07 (US$0.09 for the spec, US$0.08 for the fold), so
 the case is the questions it asks, not the price. Routing is per agent, not
 per mode: its fold, the one reading of whether a test proves its requirement
-(ADR-020), moves with it. A route can now name its effort (ADR-058).
+(ADR-020), moves with it. A route can now name its effort (ADR-060).
 **Done:** `haiku` at `high` over three real runs, compared with `sonnet` on
 question rounds, agent-gate blocks, fold `GAPS` and rejected sign-offs, which
 nothing records yet.

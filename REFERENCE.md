@@ -271,7 +271,7 @@ HEAD.
   route, or the agent's own frontmatter, into every spawn, over whatever the
   orchestrator asked for; an unknown agent, tier or level denies the spawn
   ([ADR-014](decisions/014-a-project-routes-tiers-not-versions.md),
-  [ADR-058](decisions/058-an-agents-model-and-effort-are-routed-never-inherited.md)).
+  [ADR-060](decisions/060-an-agents-model-and-effort-are-routed-never-inherited.md)).
 - **Effort is never the session's.** Every agent declares one
   ([ADR-015](decisions/015-effort-is-declared-where-the-role-is-emphatic.md));
   a route changes it. `CLAUDE_CODE_EFFORT_LEVEL` would override them all and no hook

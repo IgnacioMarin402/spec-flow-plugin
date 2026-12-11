@@ -4,7 +4,7 @@
 //! write only `.claude/state/` and `specflow/`, the hooks' own logs excepted.
 //! A subagent's call carries its `agent_id`, the session's none — the whole
 //! test — so it arms only once the trace shows this build attributes calls.
-//! One write it denies before that, from anyone: the routes file (ADR-058).
+//! One write it denies before that, from anyone: the routes file (ADR-060).
 
 use std::path::Path;
 use std::sync::LazyLock;
@@ -153,7 +153,7 @@ pub fn run(input: &Input) -> Exit {
     let tool = js_string(call.tool_name.as_ref());
     // The routes are the person's, set between runs: no agent's job writes
     // them, so the denial needs no attribution and holds before the trace
-    // shows any (ADR-058).
+    // shows any (ADR-060).
     if tool != "Read" {
         let input = call.tool_input.clone().unwrap_or_default();
         let field = |k: &str| js_string(input.get(k).filter(|v| !v.is_null()));
@@ -172,7 +172,7 @@ pub fn run(input: &Input) -> Exit {
             .any(|rel| rel == ROUTES)
         {
             return deny(&format!(
-                "writing {ROUTES} during a run. It holds the agents' routes and the escalation caps, and they are the person's to set between runs, never this run's to change (ADR-058). \
+                "writing {ROUTES} during a run. It holds the agents' routes and the escalation caps, and they are the person's to set between runs, never this run's to change (ADR-060). \
                  To change one now, the person stands the run down from their own terminal (`printf idle > .claude/state/phase`), edits it, and resumes with /spec-flow:resume."
             ));
         }

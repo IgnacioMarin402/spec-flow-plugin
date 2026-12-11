@@ -35,7 +35,7 @@ setting the hooks cannot apply; relay what it says and stop.
 
 Create the file, or the `agents` object, if either is missing; leave every
 other key alone, `max_opus_calls` and `max_architect_calls` included. During a
-run a hook denies the write: the routes are set between runs (ADR-058). Say
+run a hook denies the write: the routes are set between runs (ADR-060). Say
 so, and that the person can stand the run down to change one.
 
 Then run the report again and show what it says. That second run is the

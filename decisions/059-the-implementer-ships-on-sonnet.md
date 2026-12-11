@@ -1,6 +1,6 @@
 # ADR-059 — the implementer ships on Sonnet
 
-**Date:** 2026-12-09 · **Status:** accepted · **Governs:** `agents/implementer.md` · **Related:** ADR-038, ADR-058
+**Date:** 2026-12-09 · **Status:** accepted · **Governs:** `agents/implementer.md` · **Related:** ADR-038, ADR-060
 
 **Question.** B55: `haiku`'s prices are a fraction of `sonnet`'s. Does the
 implementer ship on the cheaper tier?
@@ -26,7 +26,7 @@ the eval cart repo, the session on Opus, the implementer routed to `haiku` or
 **Decision.** The implementer stays on `sonnet`; chosen by the maintainer
 with both pairs in hand. A project that wants the cheaper tier routes it,
 `{ "agents": { "implementer": "haiku" } }`, and `model-route` applies it
-(ADR-058).
+(ADR-060).
 
 **Refused.**
 

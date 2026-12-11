@@ -6,7 +6,7 @@ model: sonnet
 # the only gate failure and test-first miss (ADR-059).
 effort: medium
 # Declared, not inherited: an agent with none runs at the session's effort, and
-# the session is not the project's to route through (ADR-058). medium is what
+# the session is not the project's to route through (ADR-060). medium is what
 # it ran at, inheriting, on the runs measured for it.
 tools: Read, Write, Edit, Grep, Glob, Bash, Skill
 # `Skill` was missing from this list before — the body below tells the

@@ -109,7 +109,7 @@ pub fn model_pins(root: &Path) -> Report {
                 continue;
             }
             None => {
-                r.problems.push(format!("agents/{file} declares no `effort:`. An agent with none runs at the session's effort, so the flow's cost stops being a property of the flow — a cheap pass runs at `max` whenever someone's session is. Declare one; a project changes it with a route (ADR-058)."));
+                r.problems.push(format!("agents/{file} declares no `effort:`. An agent with none runs at the session's effort, so the flow's cost stops being a property of the flow — a cheap pass runs at `max` whenever someone's session is. Declare one; a project changes it with a route (ADR-060)."));
                 continue;
             }
             _ => {}
