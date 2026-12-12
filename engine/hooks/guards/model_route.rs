@@ -1,6 +1,6 @@
 //! `model-route` — PreToolUse on a spawn — rewrites every spawn of this
 //! plugin's agents: the tier and the effort it runs on, the project's route
-//! or else the agent's own frontmatter (ADR-014, ADR-058), and
+//! or else the agent's own frontmatter (ADR-014, ADR-060), and
 //! `run_in_background: true` in an attended session (ADR-023). Every spawn,
 //! not only a re-routed one: a spawn's own `model` or `effort` is the
 //! orchestrator's choice, and measured on 2.1.337 it applies unless a hook

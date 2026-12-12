@@ -1,6 +1,6 @@
 # ADR-014 — a project routes tiers, and the budget counts roles
 
-**Date:** 2026-08-23 · **Status:** accepted; a route may name an effort too, and every spawn is pinned, per [ADR-058](058-an-agents-model-and-effort-are-routed-never-inherited.md) · **Governs:** `hooks/model-route.mjs`, `hooks/lib/routing.mjs`, `hooks/opus-budget.mjs` · **Extends:** ADR-013
+**Date:** 2026-08-23 · **Status:** accepted; a route may name an effort too, and every spawn is pinned, per [ADR-060](060-an-agents-model-and-effort-are-routed-never-inherited.md) · **Governs:** `hooks/model-route.mjs`, `hooks/lib/routing.mjs`, `hooks/opus-budget.mjs` · **Extends:** ADR-013
 
 **Question.** The shipped tiers are this plugin's opinion for a generic repo.
 Can a project re-route an agent, and where does that live?

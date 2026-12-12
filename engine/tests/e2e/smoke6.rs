@@ -74,7 +74,7 @@ fn pinned_to(input: &Value, (model, effort): &(String, String)) -> bool {
     input["model"] == model.as_str() && input["effort"] == effort.as_str()
 }
 
-/// ADR-058: every spawn carries a model and an effort, so nothing the session
+/// ADR-060: every spawn carries a model and an effort, so nothing the session
 /// set rides in on a spawn that names none.
 #[test]
 fn model_route_pins_the_shipped_tier_and_effort_when_the_project_declares_no_routing() {
@@ -239,7 +239,7 @@ fn model_route_reads_a_routing_written_after_a_byte_order_mark_and_denies_the_en
     );
 }
 
-// ---- ADR-058: an agent's model and effort are routed, never the session's
+// ---- ADR-060: an agent's model and effort are routed, never the session's
 
 /// Measured on 2.1.337: a spawn's own model and effort apply unless a hook
 /// writes over them, so the orchestrator could choose both.
@@ -381,7 +381,7 @@ fn orchestrator_scope_denies_writing_the_routes_during_a_run_whoever_writes() {
     ] {
         let r = scope(&repo, p);
         expect_status(&r, 2, &format!("{who} wrote the routes mid-run"));
-        must_match("ADR-058", &r.stderr, "the denial does not cite its record");
+        must_match("ADR-060", &r.stderr, "the denial does not cite its record");
     }
     set_phase(&repo, "idle");
     expect_status(

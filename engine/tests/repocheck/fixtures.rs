@@ -415,7 +415,7 @@ fn model_pins_routing() {
             true,
             "declares no `effort:`",
         ),
-        // No agent follows the session, the implementer included (ADR-058).
+        // No agent follows the session, the implementer included (ADR-060).
         (
             "the implementer declaring no effort is reported too",
             one(
